@@ -200,4 +200,24 @@
                  (org-mem-parser--merge-overlapping-regions
                   nil))))
 
+(defmacro org-mem-test--with-work-vars (&rest body)
+  "Run BODY with the variables `org-mem-parser--parse-file' needs.
+Binding them keeps `org-mem-parser--dirty-setup-if-edebug' from
+setting them globally or asking about `org-mem-inject-vars'."
+  (declare (indent 0))
+  `(let ((vars (org-mem--mk-work-vars))
+         (org-mem-inject-vars nil)
+         (org-mem-load-features nil))
+     (cl-progv (mapcar #'car vars) (mapcar #'cdr vars)
+       ,@body)))
+
+(ert-deftest org-mem-parser--skip-missing-file ()
+  (let ((file (expand-file-name "nonexistent.org"
+                                (make-temp-file "org-mem-test-" t))))
+    (org-mem-test--with-work-vars
+      ;; Bad path, and no problem nor file data.
+      (should (equal (org-mem-parser--parse-file file)
+                     (list file nil nil nil nil))))
+    (delete-directory (file-name-directory file))))
+
 ;;; org-mem-test.el ends here

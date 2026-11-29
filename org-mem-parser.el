@@ -40,6 +40,13 @@
 (defvar $use-tag-inheritance)
 (defvar $ignore-regions-regexps)
 
+;; Signaled to skip a file.  It must not inherit from `error', or the
+;; `error' handler in `org-mem-parser--parse-file' would catch it, and
+;; it must have `error-conditions', or Emacs 31 refuses to signal it
+;; (bug#76447).
+(put 'org-mem-parser--skip-file 'error-conditions '(org-mem-parser--skip-file))
+(put 'org-mem-parser--skip-file 'error-message "File skipped")
+
 (defun org-mem-parser--make-todo-regexp (s)
   "Build a regexp from keyword string S.
 S is expected to be the sort of thing you see after
@@ -404,10 +411,10 @@ between buffer substrings \":PROPERTIES:\" and \":END:\"."
         (progn
           (when (not (file-exists-p file))
             (setq bad-path file)
-            (signal 'skip-file t))
+            (signal 'org-mem-parser--skip-file (list file)))
           (when (file-symlink-p file)
             (setq bad-path file)
-            (signal 'skip-file t))
+            (signal 'org-mem-parser--skip-file (list file)))
           (when (not (file-readable-p file))
             ;; NOTE: Don't declare it a bad-path, that'd delist it from
             ;;       org-id-locations, which the user may not want.
@@ -796,8 +803,8 @@ between buffer substrings \":PROPERTIES:\" and \":END:\"."
                              (point-max)
                              coding-system)))
 
-      ;; Catch fake `skip-file' signal.  Already caught real error signals.
-      (t
+      ;; Skipped file.  Not an error, so not a problem.
+      ( org-mem-parser--skip-file
        (cl-assert (null problem))
        (cl-assert (null file-datum))
        (cl-assert (null found-entries))
