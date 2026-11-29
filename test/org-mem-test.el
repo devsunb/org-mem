@@ -220,4 +220,39 @@ setting them globally or asking about `org-mem-inject-vars'."
                      (list file nil nil nil nil))))
     (delete-directory (file-name-directory file))))
 
+(ert-deftest org-mem-updater--forget-deleted-file ()
+  (let* ((dir (file-truename (make-temp-file "org-mem-test-" t)))
+         (file (expand-file-name "deleted.org" dir))
+         (id "2f0f5b8e-1c1e-4b4e-9d0a-6a4f3f2d1e00")
+         (org-mem--title<>id (make-hash-table :test 'equal))
+         (org-mem--id<>entry (make-hash-table :test 'equal))
+         (org-mem--truename<>entries (make-hash-table :test 'equal))
+         (org-mem--truename<>metadata (make-hash-table :test 'equal))
+         (org-mem--target<>links (make-hash-table :test 'equal))
+         (org-mem--target<>old-links (make-hash-table :test 'equal))
+         (org-mem--pseudo-id<>links (make-hash-table :test 'equal))
+         (org-mem--key<>subtable (make-hash-table :test 'eq))
+         (org-mem--id<>roam-refs (make-hash-table :test 'equal))
+         (org-mem--roam-ref<>id (make-hash-table :test 'equal))
+         (org-mem--roam-ref<>type (make-hash-table :test 'equal))
+         (org-mem--problems nil)
+         (org-mem-do-sync-with-org-id nil))
+    (unwind-protect
+        (org-mem-test--with-work-vars
+          (with-temp-file file
+            (insert "* Heading\n:PROPERTIES:\n:ID: " id "\n:END:\n"))
+          (org-mem-updater--finalize-targeted-scan
+           (list (org-mem-parser--parse-file file)))
+          (should (gethash file org-mem--truename<>metadata))
+          (should (gethash id org-mem--id<>entry))
+          (delete-file file)
+          (org-mem-updater--finalize-targeted-scan
+           (list (org-mem-parser--parse-file file)))
+          (should-not (gethash file org-mem--truename<>metadata))
+          (should-not (gethash file org-mem--truename<>entries))
+          (should-not (gethash id org-mem--id<>entry))
+          (should-not (gethash "Heading" org-mem--title<>id))
+          (should-not org-mem--problems))
+      (delete-directory dir t))))
+
 ;;; org-mem-test.el ends here

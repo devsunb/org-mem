@@ -95,7 +95,9 @@ If you mess up the tables, use command `org-mem-reset'."
       (cl-loop for (bad-path problem file-datum entries links) in parse-results do
                (when bad-path (truename-cache-invalidate bad-path))
                (when problem (push problem problems))
-               (let ((file (car file-datum)))
+               ;; Forget the old data of a re-scanned file, and of a bad path,
+               ;; i.e. a file that was deleted or became a symlink.
+               (let ((file (or (car file-datum) bad-path)))
                  (when file
                    (dolist (entry (gethash file org-mem--truename<>entries))
                      (remhash (org-mem-entry-id entry) org-mem--id<>entry)
@@ -105,8 +107,9 @@ If you mess up the tables, use command `org-mem-reset'."
                    (remhash file org-mem--truename<>entries)
                    (remhash file org-mem--truename<>metadata)
                    (run-hook-with-args 'org-mem--forget-file-functions file) ; Can deprecate
-                   (puthash file file-datum org-mem--truename<>metadata)
-                   (run-hook-with-args 'org-mem--record-file-functions file-datum)))
+                   (when file-datum
+                     (puthash file file-datum org-mem--truename<>metadata)
+                     (run-hook-with-args 'org-mem--record-file-functions file-datum))))
                (dolist (entry entries)
                  (org-mem--record-entry entry)
                  (run-hook-with-args 'org-mem--record-entry-functions entry))
