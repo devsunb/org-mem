@@ -255,4 +255,25 @@ setting them globally or asking about `org-mem-inject-vars'."
           (should-not org-mem--problems))
       (delete-directory dir t))))
 
+(ert-deftest org-mem-parser--planning-line-starts-with-a-keyword ()
+  "Only a line that starts with an upper-case planning keyword is planning.
+Body text right under a heading can say closed: or block_closed:."
+  (let* ((dir (file-truename (make-temp-file "org-mem-test-" t)))
+         (file (expand-file-name "planning.org" dir)))
+    (unwind-protect
+        (org-mem-test--with-work-vars
+          (with-temp-file file
+            (insert "* Terms\n- closed: a block was closed.\n"
+                    "* Notes\n- =f= on block_closed: the hook runs.\n"
+                    "* Task\nCLOSED: [2026-12-01 Mon 10:00]\n"))
+          (let* ((result (org-mem-parser--parse-file file))
+                 (entry (lambda (title)
+                          (seq-find (lambda (e) (equal (org-mem-entry-title e) title))
+                                    (nth 3 result)))))
+            (should-not (nth 1 result))
+            (should-not (org-mem-entry-closed-int (funcall entry "Terms")))
+            (should-not (org-mem-entry-closed-int (funcall entry "Notes")))
+            (should (org-mem-entry-closed-int (funcall entry "Task")))))
+      (delete-directory dir t))))
+
 ;;; org-mem-test.el ends here

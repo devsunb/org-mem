@@ -644,26 +644,31 @@ between buffer substrings \":PROPERTIES:\" and \":END:\"."
             (forward-line 1)
             (setq LEFT (point))
             (setq RIGHT (pos-eol))
-            (setq SCHEDULED
-                  (and (re-search-forward "[ \t]*SCHEDULED: +" RIGHT t)
-                       (org-mem-parser--time-string-to-int
-                        (buffer-substring
-                         (point)
-                         (+ (point) (skip-chars-forward "^]>\n"))))))
-            (goto-char LEFT)
-            (setq DEADLINE
-                  (and (re-search-forward "[ \t]*DEADLINE: +" RIGHT t)
-                       (org-mem-parser--time-string-to-int
-                        (buffer-substring
-                         (point)
-                         (+ (point) (skip-chars-forward "^]>\n"))))))
-            (goto-char LEFT)
-            (setq CLOSED
-                  (and (re-search-forward "[ \t]*CLOSED: +" RIGHT t)
-                       (org-mem-parser--time-string-to-int
-                        (buffer-substring
-                         (point)
-                         (+ (point) (skip-chars-forward "^]>\n"))))))
+            (setq SCHEDULED nil DEADLINE nil CLOSED nil)
+            ;; As in Org, a planning-line starts with an upper-case keyword.
+            ;; Body text right under a heading may say "closed:" too.
+            (let ((case-fold-search nil))
+              (when (looking-at-p "[ \t]*\\(?:CLOSED\\|DEADLINE\\|SCHEDULED\\):")
+                (setq SCHEDULED
+                      (and (re-search-forward "[ \t]*SCHEDULED: +" RIGHT t)
+                           (org-mem-parser--time-string-to-int
+                            (buffer-substring
+                             (point)
+                             (+ (point) (skip-chars-forward "^]>\n"))))))
+                (goto-char LEFT)
+                (setq DEADLINE
+                      (and (re-search-forward "[ \t]*DEADLINE: +" RIGHT t)
+                           (org-mem-parser--time-string-to-int
+                            (buffer-substring
+                             (point)
+                             (+ (point) (skip-chars-forward "^]>\n"))))))
+                (goto-char LEFT)
+                (setq CLOSED
+                      (and (re-search-forward "[ \t]*CLOSED: +" RIGHT t)
+                           (org-mem-parser--time-string-to-int
+                            (buffer-substring
+                             (point)
+                             (+ (point) (skip-chars-forward "^]>\n"))))))))
             (when (or SCHEDULED DEADLINE CLOSED)
               ;; Alright, so there was a planning-line, meaning any
               ;; :PROPERTIES: are not on this line, but the next.
