@@ -642,7 +642,13 @@ between buffer substrings \":PROPERTIES:\" and \":END:\"."
             ;; See if the next line is a planning-line
             (forward-line 1)
             (setq LEFT (point))
-            (setq RIGHT (pos-eol))
+            ;; Body text right under a heading may say "closed:" too.
+            (setq RIGHT
+                  (let ((case-fold-search nil))
+                    (if (looking-at-p
+                         "[ \t]*\\(?:CLOSED\\|DEADLINE\\|SCHEDULED\\):")
+                        (pos-eol)
+                      LEFT)))
             (setq SCHEDULED
                   (and (re-search-forward "[ \t]*SCHEDULED: +" RIGHT t)
                        (org-mem-parser--time-string-to-int
